@@ -34,12 +34,14 @@ Do not trade without explicit risk caps. Do not infer missing balances, prices, 
 
 For each candidate market, research the Bags token and produce a USD price forecast at the market expiry.
 
-Use web search for current information. Include:
+Use web search for catalysts and corroborating context. The nuke.fm/Bags market payload is canonical for token mint, current reference price, market cap, and USD price units. Do not replace those values with an external page unless the page verifies the exact same Solana mint; ticker/name matches are not enough because many meme tokens share symbols. If external data conflicts with the Bags context or cannot be matched to the mint, ignore that external price data and mention the mismatch briefly.
+
+Include:
 
 - Bags token page
 - current token context and notable recent activity
 - market expiry date
-- current token price context from nuke.fm
+- current token price context from nuke.fm, especially `current_market.reference_price_usd` and recent chart `underlying_price_usd`
 - liquidity and volume context
 
 The forecast must be structured:
@@ -48,12 +50,12 @@ The forecast must be structured:
 {
   "forecast_price_usd": 0.00123,
   "confidence": 0.62,
-  "rationale": "One short paragraph.",
+  "rationale": "Two to four concise sentences.",
   "sources": ["https://..."]
 }
 ```
 
-`forecast_price_usd` and `confidence` must be JSON numbers. Invalid, missing, uncited, or non-positive forecasts are no-trade outcomes.
+`forecast_price_usd` and `confidence` must be JSON numbers. `forecast_price_usd` must use the same USD token-price units as `current_market.reference_price_usd` and chart `underlying_price_usd`. Invalid, missing, uncited, unit-mismatched, or non-positive forecasts are no-trade outcomes.
 
 ## Submit Rationale
 
