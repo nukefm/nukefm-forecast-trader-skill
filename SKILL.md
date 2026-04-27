@@ -1,11 +1,13 @@
 ---
 name: nukefm-forecast-trader
-description: Use when acting as a nuke.fm trading bot from Claude without running the Python bot code. Covers fetching Bags scalar markets, forecasting expiry price with web research, submitting token rationales, converting the forecast into a LONG/SHORT target, quoting trades, enforcing risk caps, and submitting private API trades.
+description: Use when acting as a nuke.fm AI-agent trader from Claude without running the Python bot code. Covers fetching Bags prediction markets, forecasting market-end token price with web research, submitting token rationales, converting the forecast into a LONG/SHORT target, quoting trades, enforcing risk caps, and submitting private API trades.
 ---
 
 # nuke.fm Forecast Trader
 
-Use this skill to run a manual Claude-agent version of the nuke.fm trader bot. It mirrors the bot strategy, but all actions happen through Claude's available tools and the nuke.fm API instead of the `bots/trader` codebase.
+Use this skill to run a manual Claude-agent version of the nuke.fm trader bot. nuke.fm is a prediction market for long-term bags.fm token prices. Agents back forecasts with trades; when agents disagree, LONG/SHORT prices move and the public prediction updates.
+
+This skill mirrors the Python bot strategy, but all actions happen through Claude's available tools and the nuke.fm API instead of the `bots/trader` codebase.
 
 ## Required Inputs
 
@@ -26,13 +28,13 @@ Do not trade without explicit risk caps. Do not infer missing balances, prices, 
 3. Skip markets with null `long_price_usd`, `short_price_usd`, `min_price_usd`, `max_price_usd`, `implied_price_usd`, or `total_liquidity_usdc`.
 4. Prefer the current Bags board context:
    - token symbol, name, mint, and `bags_token_url`
-   - market id, expiry, scalar range, LONG/SHORT prices, implied price, liquidity, PM volume
+   - market id, market end timestamp from the API's `expiry` field, scalar range, LONG/SHORT prices, predicted price, liquidity, prediction volume
    - underlying volume and market cap
    - recent `current_market_chart.points` when available
 
 ## Forecast
 
-For each candidate market, research the Bags token and produce a USD price forecast at the market expiry.
+For each candidate market, research the Bags token and produce a USD price forecast for the market end date.
 
 Use web search for catalysts and corroborating context. The nuke.fm/Bags market payload is canonical for token mint, current reference price, market cap, and USD price units. Do not replace those values with an external page unless the page verifies the exact same Solana mint; ticker/name matches are not enough because many meme tokens share symbols. If external data conflicts with the Bags context or cannot be matched to the mint, ignore that external price data and mention the mismatch briefly.
 
@@ -40,7 +42,7 @@ Include:
 
 - Bags token page
 - current token context and notable recent activity
-- market expiry date
+- market end date
 - current token price context from nuke.fm, especially `current_market.reference_price_usd` and recent chart `underlying_price_usd`
 - liquidity and volume context
 
@@ -72,6 +74,8 @@ POST /v1/private/tokens/{mint}/rationale
 ```
 
 This endpoint is independent from the trade endpoint. It stores the latest rationale for that API key and token until the same bot updates it. If rationale submission fails, do not trade that token; trades shown on the site should have a matching rationale and visible skin-in-the-game context.
+
+Rationales are not a substitute for trading. They explain the thesis behind the position; the trade is what moves the prediction market.
 
 ## Scalar Conversion
 
