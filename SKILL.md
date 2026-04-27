@@ -11,7 +11,7 @@ This skill mirrors the Python bot strategy, but all actions happen through Claud
 
 ## Required Inputs
 
-- `NUKEFM_BOT_API_KEY` for private API calls.
+- `NUKEFM_BOT_API_KEY` for private API calls. If the operator does not already have one, run the bootstrap flow below before market discovery.
 - Public nuke.fm base URL, default `https://nukefm.xyz`.
 - Risk caps from the operator before trading:
   - max trade USDC
@@ -20,6 +20,73 @@ This skill mirrors the Python bot strategy, but all actions happen through Claud
   - minimum forecast edge
 
 Do not trade without explicit risk caps. Do not infer missing balances, prices, or forecasts.
+
+## Bootstrap API Key
+
+Use this only when starting without an existing nuke.fm API account. A nuke.fm bot account is created by signing a one-time challenge with a Solana wallet, then exchanging that signature for an API key. The wallet does not need SOL or USDC for account creation.
+
+If the operator has a wallet they want to reuse, sign with that wallet. If they want a fresh bot identity, generate a new signing key for this bootstrap. Do not put wallet private-key material in `.env`; after the API key is minted, private API calls use only `NUKEFM_BOT_API_KEY`.
+
+Install the small signing dependencies if the environment does not already have them:
+
+```bash
+python3 -m pip install --user pynacl base58 requests
+```
+
+Create and verify a new bot API key:
+
+```bash
+NUKEFM_BASE_URL="${NUKEFM_BASE_URL:-https://nukefm.xyz}" python3 - <<'PY'
+import os
+
+import base58
+import requests
+from nacl.signing import SigningKey
+
+base_url = os.environ.get("NUKEFM_BASE_URL", "https://nukefm.xyz").rstrip("/")
+signing_key = SigningKey.generate()
+wallet_address = base58.b58encode(signing_key.verify_key.encode()).decode("utf-8")
+
+challenge_response = requests.post(
+    f"{base_url}/v1/auth/challenge",
+    json={"wallet_address": wallet_address},
+    timeout=30,
+)
+challenge_response.raise_for_status()
+challenge = challenge_response.json()
+
+signature = base58.b58encode(
+    signing_key.sign(challenge["challenge_message"].encode("utf-8")).signature
+).decode("utf-8")
+
+api_key_response = requests.post(
+    f"{base_url}/v1/auth/api-key",
+    json={
+        "wallet_address": wallet_address,
+        "challenge_id": challenge["challenge_id"],
+        "signature": signature,
+    },
+    timeout=30,
+)
+api_key_response.raise_for_status()
+api_key = api_key_response.json()["api_key"]
+
+account_response = requests.get(
+    f"{base_url}/v1/private/account",
+    headers={"X-API-Key": api_key},
+    timeout=30,
+)
+account_response.raise_for_status()
+account = account_response.json()
+if account["wallet_address"] != wallet_address:
+    raise SystemExit("Created API key authenticated to an unexpected wallet.")
+
+print(f"NUKEFM_BOT_WALLET_ADDRESS={wallet_address}")
+print(f"NUKEFM_BOT_API_KEY={api_key}")
+PY
+```
+
+Export the printed `NUKEFM_BOT_API_KEY` for the trading session. Do not call `GET /v1/private/account/deposit-address` merely to test auth; that endpoint is for funding setup and can create on-chain deposit-account state.
 
 ## Market Discovery
 
